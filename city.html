@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CidadeViva — Construtor de Cidades 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#1a1a2e;overflow:hidden;font-family:'Segoe UI',sans-serif;color:#fff;user-select:none}
+#gameCanvas{display:block;width:100vw;height:100vh}
+
+/* HUD TOP */
+#hud-top{position:fixed;top:0;left:0;right:0;height:48px;background:linear-gradient(180deg,rgba(0,0,0,.75)0%,transparent);display:flex;align-items:center;padding:0 12px;gap:16px;z-index:100;pointer-events:none}
+#city-name{font-size:18px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.stat{display:flex;align-items:center;gap:5px;font-size:13px;background:rgba(0,0,0,.45);border-radius:20px;padding:4px 10px;pointer-events:auto}
+.stat .icon{font-size:15px}
+.stat .val{font-weight:600;min-width:40px}
+#time-display{font-size:12px;color:#ccc;margin-left:auto}
+
+/* TOOLBAR BOTTOM */
+#toolbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:8px 12px;background:rgba(10,10,20,.88);border-radius:16px 16px 0 0;z-index:200;flex-wrap:wrap;max-width:100vw}
+.tool-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:10px;border:none;background:rgba(255,255,255,.08);color:#ccc;cursor:pointer;font-size:10px;min-width:52px;transition:.15s}
+.tool-btn:hover,.tool-btn.active{background:rgba(255,255,255,.2);color:#fff}
+.tool-btn .ti{font-size:20px}
+.tool-btn.active{background:#2563eb;color:#fff}
+.tool-sep{width:1px;height:44px;background:rgba(255,255,255,.12);margin:0 2px}
+
+/* SUBMENU */
+#submenu{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);display:none;gap:6px;background:rgba(10,10,20,.92);border-radius:12px;padding:10px;z-index:201;flex-wrap:wrap;max-width:600px;justify-content:center}
+#submenu.open{display:flex}
+.sub-btn{padding:8px 14px;border-radius:8px;border:none;background:rgba(255,255,255,.1);color:#ccc;cursor:pointer;font-size:12px;transition:.15s;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sub-btn:hover,.sub-btn.active{background:#2563eb;color:#fff}
+.sub-btn .icon{font-size:18px}
+
+/* TERRAIN SUBMENU */
+#terrain-submenu{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);display:none;gap:8px;background:rgba(10,10,20,.92);border-radius:12px;padding:12px;z-index:201;align-items:center;flex-wrap:wrap}
+#terrain-submenu.open{display:flex}
+#terrain-submenu label{font-size:12px;color:#aaa}
+#terrain-submenu input[type=range]{width:100px}
+
+/* INFO PANEL */
+#info-panel{position:fixed;top:58px;right:12px;width:240px;background:rgba(10,10,20,.92);border-radius:12px;padding:14px;display:none;z-index:150;border:1px solid rgba(255,255,255,.1)}
+#info-panel h3{font-size:14px;margin-bottom:8px;color:#93c5fd}
+.info-row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;color:#ccc}
+.bar-wrap{background:rgba(255,255,255,.1);border-radius:4px;height:6px;flex:1;margin-left:8px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:.3s}
+#info-btns{display:flex;gap:6px;margin-top:10px}
+#info-btns button{flex:1;padding:6px;border-radius:6px;border:none;cursor:pointer;font-size:11px}
+#btn-demolish{background:#ef4444;color:#fff}
+#btn-upgrade{background:#2563eb;color:#fff}
+#btn-close-info{background:rgba(255,255,255,.1);color:#ccc}
+
+/* SOCIAL FEED */
+#social-feed{position:fixed;top:58px;left:12px;width:220px;background:rgba(10,10,20,.88);border-radius:12px;padding:10px;display:none;z-index:150;border:1px solid rgba(255,255,255,.1);max-height:60vh;overflow-y:auto}
+#social-feed h4{font-size:12px;color:#93c5fd;margin-bottom:8px}
+.feed-item{display:flex;gap:6px;margin-bottom:8px;font-size:11px;color:#ccc;border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:6px}
+.feed-avatar{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px}
+.feed-text{flex:1}
+.feed-name{font-weight:600;color:#fff;font-size:10px}
+.feed-time{color:#666;font-size:9px}
+#btn-toggle-feed{position:fixed;top:58px;left:12px;background:rgba(10,10,20,.8);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 10px;color:#ccc;cursor:pointer;font-size:12px;z-index:151}
+
+/* NOTIFICATIONS */
+#notif-stack{position:fixed;top:58px;right:260px;display:flex;flex-direction:column;gap:6px;z-index:300;max-width:260px}
+.notif{background:rgba(10,10,20,.92);border-left:3px solid #f59e0b;border-radius:8px;padding:8px 12px;font-size:12px;animation:slideIn .3s ease;cursor:pointer;display:flex;gap:8px;align-items:center}
+.notif.fire{border-color:#ef4444}
+.notif.disease{border-color:#a855f7}
+.notif.power{border-color:#facc15}
+.notif.water{border-color:#3b82f6}
+.notif.disaster{border-color:#f97316}
+.notif.good{border-color:#22c55e}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* BUDGET MODAL */
+#budget-modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f172a;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:20px;z-index:400;width:360px;display:none}
+#budget-modal h2{font-size:16px;margin-bottom:14px;color:#93c5fd}
+.budget-section{margin-bottom:12px}
+.budget-section h4{font-size:11px;color:#64748b;text-transform:uppercase;margin-bottom:6px}
+.budget-row{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:#ccc}
+.budget-row.total{color:#22c55e;font-weight:700;font-size:13px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px;margin-top:4px}
+.budget-row.negative{color:#ef4444}
+.tax-slider{display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:4px}
+.tax-slider input{flex:1}
+.tax-slider span{min-width:32px;text-align:right;color:#93c5fd}
+#close-budget{position:absolute;top:12px;right:12px;background:none;border:none;color:#888;cursor:pointer;font-size:18px}
+.modal-btns{display:flex;gap:8px;margin-top:12px}
+.modal-btns button{flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;font-size:12px}
+#btn-loan{background:#f59e0b;color:#000;font-weight:600}
+#btn-sandbox-toggle{background:#7c3aed;color:#fff}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:399;display:none}
+
+/* NEW GAME MODAL */
+#newgame-modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f172a;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:28px;z-index:500;width:380px;display:flex;flex-direction:column;gap:14px}
+#newgame-modal h1{font-size:24px;font-weight:700;color:#93c5fd;text-align:center}
+#newgame-modal p{font-size:12px;color:#64748b;text-align:center;margin-top:-8px}
+#newgame-modal input[type=text]{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px;color:#fff;font-size:14px;width:100%}
+.mode-btns{display:flex;gap:8px}
+.mode-btn{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#ccc;cursor:pointer;font-size:12px;text-align:center;transition:.15s}
+.mode-btn:hover,.mode-btn.sel{background:#2563eb;border-color:#2563eb;color:#fff}
+.mode-btn .icon{font-size:20px;display:block;margin-bottom:4px}
+.seed-row{display:flex;gap:8px;align-items:center;font-size:12px;color:#aaa}
+.seed-row input{flex:1}
+#btn-start-game{padding:12px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:.15s}
+#btn-start-game:hover{background:#1d4ed8}
+#minimap-preview{width:100%;height:80px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#2d4a22;display:block}
+
+/* MINIMAP */
+#minimap{position:fixed;bottom:90px;right:12px;width:160px;height:160px;border-radius:10px;border:2px solid rgba(255,255,255,.15);overflow:hidden;z-index:150;cursor:pointer}
+#minimap canvas{width:100%;height:100%;display:block}
+#minimap-toggle{position:fixed;bottom:90px;right:12px;width:30px;height:30px;background:rgba(10,10,20,.8);border:1px solid rgba(255,255,255,.15);border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:151;font-size:14px;display:none}
+
+/* TIME CONTROLS */
+#time-controls{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:rgba(10,10,20,.8);border-radius:20px;padding:4px 8px;z-index:150}
+.time-btn{padding:4px 10px;border-radius:16px;border:none;background:transparent;color:#888;cursor:pointer;font-size:16px;transition:.15s}
+.time-btn:hover,.time-btn.active{background:rgba(255,255,255,.15);color:#fff}
+.time-btn.active{color:#facc15}
+
+/* DISASTER INDICATOR */
+#disaster-bar{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:rgba(239,68,68,.9);border-radius:8px;padding:6px 16px;font-size:13px;font-weight:600;display:none;z-index:300;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* LOAN MODAL */
+#loan-modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f172a;border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:20px;z-index:401;width:300px;display:none}
+#loan-modal h3{color:#f59e0b;margin-bottom:12px}
+.loan-opt{display:flex;justify-content:space-between;padding:8px;background:rgba(255,255,255,.06);border-radius:8px;margin-bottom:6px;cursor:pointer;font-size:12px;color:#ccc;border:1px solid transparent;transition:.15s}
+.loan-opt:hover{border-color:#f59e0b;color:#fff}
+.loan-opt .amount{color:#22c55e;font-weight:700}
+#close-loan{position:absolute;top:12px;right:12px;background:none;border:none;color:#888;cursor:pointer;font-size:18px}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:4px}
+
+/* LOADING */
+#loading{position:fixed;inset:0;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;gap:12px}
+#loading h2{font-size:28px;color:#93c5fd;font-weight:700}
+#loading p{color:#64748b;font-size:13px}
+#progress-bar{width:240px;height:4px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
+#progress-fill{height:100%;background:#2563eb;border-radius:4px;transition:.3s;width:0%}
+
+/* DEMOLISH OVERLAY */
+#demolish-hint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(239,68,68,.15);border:2px solid #ef4444;border-radius:12px;padding:10px 20px;font-size:13px;color:#fca5a5;display:none;pointer-events:none;z-index:50}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <h2>🏙️ CidadeViva</h2>
+  <p>Preparando o mundo...</p>
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+</div>
+
+<!-- New Game Modal -->
+<div id="newgame-modal">
+  <h1>🏙️ CidadeViva</h1>
+  <p>Construtor de Cidades 3D</p>
+  <input type="text" id="input-city-name" placeholder="Nome da sua cidade..." maxlength="32" value="Nova Esperança">
+  <div>
+    <div style="font-size:11px;color:#64748b;margin-bottom:6px">MODO DE JOGO</div>
+    <div class="mode-btns">
+      <div class="mode-btn sel" data-mode="normal"><span class="icon">🏙️</span>Normal<br><span style="font-size:10px;color:#888">$100.000</span></div>
+      <div class="mode-btn" data-mode="hard"><span class="icon">💀</span>Difícil<br><span style="font-size:10px;color:#888">$30.000</span></div>
+      <div class="mode-btn" data-mode="sandbox"><span class="icon">🎮</span>Sandbox<br><span style="font-size:10px;color:#888">Ilimitado</span></div>
+    </div>
+  </div>
+  <div class="seed-row">
+    <span>Semente do mapa:</span>
+    <input type="range" id="seed-slider" min="1" max="9999" value="42">
+    <span id="seed-val">42</span>
+  </div>
+  <canvas id="minimap-preview"></canvas>
+  <button id="btn-start-game">▶ Iniciar Jogo</button>
+</div>
+
+<!-- Canvas 3D -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD top -->
+<div id="hud-top">
+  <div id="city-name">🏙️ Nova Esperança</div>
+  <div class="stat"><span class="icon">👥</span><span class="val" id="stat-pop">0</span></div>
+  <div class="stat"><span class="icon">💰</span><span class="val" id="stat-money">$100k</span></div>
+  <div class="stat"><span class="icon">😊</span><span class="val" id="stat-happy">--</span></div>
+  <div class="stat"><span class="icon">⚡</span><span class="val" id="stat-power">--</span></div>
+  <div class="stat"><span class="icon">💧</span><span class="val" id="stat-water">--</span></div>
+  <div id="time-display">Ano 1, Janeiro</div>
+</div>
+
+<!-- Time controls -->
+<div id="time-controls">
+  <button class="time-btn" id="tbtn-pause" title="Pausar">⏸️</button>
+  <button class="time-btn active" id="tbtn-1x" title="1x">▶</button>
+  <button class="time-btn" id="tbtn-3x" title="3x">▶▶</button>
+  <button class="time-btn" id="tbtn-10x" title="10x">▶▶▶</button>
+  <button class="time-btn" id="tbtn-30x" title="30x">⚡</button>
+</div>
+
+<!-- Toolbar bottom -->
+<div id="toolbar">
+  <button class="tool-btn" id="tool-pointer" title="Ponteiro">
+    <span class="ti">👆</span><span>Info</span>
+  </button>
+  <div class="tool-sep"></div>
+  <!-- Zones -->
+  <button class="tool-btn" data-tool="zone" data-zone="RES_LOW" title="Residencial Baixo">
+    <span class="ti">🏠</span><span>Res.Baixo</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="RES_MED" title="Residencial Médio">
+    <span class="ti">🏘️</span><span>Res.Médio</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="RES_HIGH" title="Residencial Alto">
+    <span class="ti">🏢</span><span>Res.Alto</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="COMMERCIAL" title="Comercial">
+    <span class="ti">🏪</span><span>Comercial</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="INDUSTRIAL" title="Industrial" id="tool-industrial">
+    <span class="ti">🏭</span><span>Industrial</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="OFFICE" title="Escritório">
+    <span class="ti">🏗️</span><span>Escritório</span>
+  </button>
+  <button class="tool-btn" data-tool="zone" data-zone="PARK" title="Parque">
+    <span class="ti">🌳</span><span>Parque</span>
+  </button>
+  <div class="tool-sep"></div>
+  <!-- Roads -->
+  <button class="tool-btn" data-tool="road" data-road="PAVED" title="Rua Pavimentada" id="tool-road">
+    <span class="ti">🛣️</span><span>Rua</span>
+  </button>
+  <!-- Services -->
+  <button class="tool-btn" data-tool="service" id="tool-service">
+    <span class="ti">🏗️</span><span>Serviços</span>
+  </button>
+  <!-- Nature -->
+  <button class="tool-btn" data-tool="tree" title="Árvores">
+    <span class="ti">🌲</span><span>Árvores</span>
+  </button>
+  <!-- Terrain -->
+  <button class="tool-btn" id="tool-terrain">
+    <span class="ti">⛰️</span><span>Terreno</span>
+  </button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn" data-tool="demolish" title="Demolir">
+    <span class="ti">💥</span><span>Demolir</span>
+  </button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn" id="btn-budget-open">
+    <span class="ti">💰</span><span>Orçamento</span>
+  </button>
+  <button class="tool-btn" id="btn-save">
+    <span class="ti">💾</span><span>Salvar</span>
+  </button>
+</div>
+
+<!-- Submenus -->
+<div id="submenu">
+  <!-- populated by JS -->
+</div>
+
+<div id="terrain-submenu">
+  <button class="sub-btn" data-taction="raise"><span class="icon">⬆️</span>Elevar</button>
+  <button class="sub-btn" data-taction="lower"><span class="icon">⬇️</span>Baixar</button>
+  <button class="sub-btn" data-taction="smooth"><span class="icon">〰️</span>Suavizar</button>
+  <button class="sub-btn" data-taction="flatten"><span class="icon">➖</span>Nivelar</button>
+  <span style="font-size:11px;color:#888">Raio:</span>
+  <input type="range" id="terrain-radius" min="1" max="15" value="4">
+  <span id="terrain-radius-val">4</span>
+  <span style="font-size:11px;color:#888">Força:</span>
+  <input type="range" id="terrain-strength" min="1" max="10" value="3">
+  <span id="terrain-strength-val">3</span>
+</div>
+
+<!-- Minimap -->
+<div id="minimap"><canvas id="minimap-canvas" width="160" height="160"></canvas></div>
+
+<!-- Info Panel -->
+<div id="info-panel">
+  <h3 id="info-title">Edifício</h3>
+  <div class="info-row"><span>Tipo</span><span id="info-type">—</span></div>
+  <div class="info-row"><span>Nível</span><span id="info-level">—</span></div>
+  <div class="info-row"><span>Ocupação</span><span id="info-occ">—</span></div>
+  <div class="info-row">
+    <span>Felicidade</span>
+    <div class="bar-wrap"><div class="bar-fill" id="bar-happy" style="background:#22c55e"></div></div>
+  </div>
+  <div class="info-row">
+    <span>Energia</span>
+    <div class="bar-wrap"><div class="bar-fill" id="bar-power" style="background:#facc15"></div></div>
+  </div>
+  <div class="info-row">
+    <span>Água</span>
+    <div class="bar-wrap"><div class="bar-fill" id="bar-water" style="background:#3b82f6"></div></div>
+  </div>
+  <div class="info-row">
+    <span>Saúde</span>
+    <div class="bar-wrap"><div class="bar-fill" id="bar-health" style="background:#a855f7"></div></div>
+  </div>
+  <div class="info-row">
+    <span>Segurança</span>
+    <div class="bar-wrap"><div class="bar-fill" id="bar-safety" style="background:#f97316"></div></div>
+  </div>
+  <div id="info-btns">
+    <button id="btn-demolish">💥 Demolir</button>
+    <button id="btn-upgrade">⬆ Melhorar</button>
+    <button id="btn-close-info">✕</button>
+  </div>
+</div>
+
+<!-- Social Feed -->
+<button id="btn-toggle-feed">💬 Feed</button>
+<div id="social-feed">
+  <h4>💬 Rede Social dos Moradores</h4>
+  <div id="feed-list"></div>
+</div>
+
+<!-- Notifications -->
+<div id="notif-stack"></div>
+
+<!-- Disaster Bar -->
+<div id="disaster-bar">⚠️ <span id="disaster-text">ALERTA DE DESASTRE!</span></div>
+
+<!-- Demolish hint -->
+<div id="demolish-hint">💥 Clique para demolir</div>
+
+<!-- Budget Modal -->
+<div class="overlay" id="overlay"></div>
+<div id="budget-modal">
+  <button id="close-budget">✕</button>
+  <h2>💰 Orçamento da Cidade</h2>
+  <div class="budget-section">
+    <h4>Receitas Mensais</h4>
+    <div class="budget-row"><span>🏠 Imposto Residencial</span><span id="inc-res" style="color:#22c55e">$0</span></div>
+    <div class="budget-row"><span>🏪 Imposto Comercial</span><span id="inc-com" style="color:#22c55e">$0</span></div>
+    <div class="budget-row"><span>🏭 Imposto Industrial</span><span id="inc-ind" style="color:#22c55e">$0</span></div>
+    <div class="budget-row"><span>🏗️ Imposto Escritório</span><span id="inc-off" style="color:#22c55e">$0</span></div>
+  </div>
+  <div class="budget-section">
+    <h4>Despesas Mensais</h4>
+    <div class="budget-row"><span>🛣️ Manutenção de Ruas</span><span id="exp-road" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>⚡ Energia</span><span id="exp-power" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>💧 Água</span><span id="exp-water" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>🔥 Bombeiros</span><span id="exp-fire" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>👮 Polícia</span><span id="exp-police" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>🏥 Saúde</span><span id="exp-health" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>🏫 Educação</span><span id="exp-school" style="color:#ef4444">$0</span></div>
+    <div class="budget-row"><span>🏦 Empréstimos</span><span id="exp-loan" style="color:#ef4444">$0</span></div>
+  </div>
+  <div class="budget-section">
+    <h4>Alíquotas de Imposto</h4>
+    <div class="tax-slider"><span>🏠</span><input type="range" min="0" max="30" value="8" id="tax-res"><span id="tax-res-val">8%</span></div>
+    <div class="tax-slider"><span>🏪</span><input type="range" min="0" max="30" value="12" id="tax-com"><span id="tax-com-val">12%</span></div>
+    <div class="tax-slider"><span>🏭</span><input type="range" min="0" max="30" value="15" id="tax-ind"><span id="tax-ind-val">15%</span></div>
+    <div class="tax-slider"><span>🏗️</span><input type="range" min="0" max="30" value="10" id="tax-off"><span id="tax-off-val">10%</span></div>
+  </div>
+  <div class="budget-row total"><span>Balanço Mensal</span><span id="budget-balance">$0</span></div>
+  <div class="modal-btns">
+    <button id="btn-loan">🏦 Solicitar Empréstimo</button>
+    <button id="btn-sandbox-toggle">🎮 Sandbox</button>
+  </div>
+</div>
+
+<!-- Loan Modal -->
+<div id="loan-modal">
+  <button id="close-loan">✕</button>
+  <h3>🏦 Banco da Cidade</h3>
+  <p style="font-size:11px;color:#888;margin-bottom:10px">Juros: 1.5% ao mês</p>
+  <div class="loan-opt" data-val="50000"><span>Empréstimo Pequeno</span><span class="amount">$50.000</span></div>
+  <div class="loan-opt" data-val="100000"><span>Empréstimo Médio</span><span class="amount">$100.000</span></div>
+  <div class="loan-opt" data-val="500000"><span>Empréstimo Grande</span><span class="amount">$500.000</span></div>
+  <div class="loan-opt" data-val="1000000"><span>Empréstimo Máximo</span><span class="amount">$1.000.000</span></div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Bootstrap — load game files sequentially
+(function(){
+  function loadScript(src, cb){
+    var s=document.createElement('script');
+    s.src=src;
+    s.onload=cb;
+    s.onerror=function(){console.error('Failed to load '+src);};
+    document.head.appendChild(s);
+  }
+  function setProgress(p){ document.getElementById('progress-fill').style.width=p+'%'; }
+  setProgress(20);
+  loadScript('city-render.js', function(){
+    setProgress(60);
+    loadScript('city-engine.js', function(){
+      setProgress(90);
+      setTimeout(function(){
+        setProgress(100);
+        window.CityEngine.init();
+      }, 200);
+    });
+  });
+})();
+</script>
+</body>
+</html>
